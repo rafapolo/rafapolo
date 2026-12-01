@@ -444,10 +444,15 @@ Layout.ForceDirected.prototype.start = function(render, done) {
 
 	if (this._started) return;
 	this._started = true;
-	if (this._settleBy === undefined) this._settleBy = Date.now() + Layout.ForceDirected.settleTime;
+	if (this._elapsed === undefined) this._elapsed = 0;
+	var last = Date.now();
 
 	Layout.requestAnimationFrame(function step() {
-		var left = (t._settleBy - Date.now()) / Layout.ForceDirected.settleTime;
+		// count only time the page was painting: a background tab pauses frames, and its gap must not eat the settle time
+		var now = Date.now();
+		t._elapsed += Math.min(now - last, 50);
+		last = now;
+		var left = 1 - t._elapsed / Layout.ForceDirected.settleTime;
 		if (left > 0) {
 			t.applyCoulombsLaw();
 			t.applyHookesLaw();

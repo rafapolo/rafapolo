@@ -411,14 +411,20 @@ function initSpringy(canvas, params) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   fitCanvas();
-  var resizeTimer;
-  window.addEventListener("resize", function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () {
-      fitCanvas();
-      renderer.start();
-    }, 120);
-  });
+  function refit() {
+    var w = view.w, h = view.h;
+    fitCanvas();
+    if (view.w !== w || view.h !== h) renderer.start();
+  }
+  if (window.ResizeObserver) {
+    new ResizeObserver(refit).observe(canvas);
+  } else {
+    var resizeTimer;
+    window.addEventListener("resize", function () {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(refit, 120);
+    });
+  }
 
   renderer.start();
 
