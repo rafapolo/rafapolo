@@ -12,6 +12,11 @@
         document.querySelectorAll(".view-btn"),
     );
     var activeFilter = "all";
+    var pt = window.siteLang.pt;
+    var tagNames = {};
+    filterBtns.forEach(function (btn) {
+        tagNames[btn.dataset.filter] = btn.textContent;
+    });
     var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     cards.forEach(function (card, i) {
@@ -120,8 +125,12 @@
         document.getElementById("card-count").textContent = count;
         if (announce && filterStatus) {
             filterStatus.textContent =
-                count + (count === 1 ? " project" : " projects") +
-                (activeFilter === "all" ? "" : " tagged " + activeFilter);
+                count +
+                (pt ? " projeto" : " project") +
+                (count === 1 ? "" : "s") +
+                (activeFilter === "all"
+                    ? ""
+                    : (pt ? " em " : " tagged ") + tagNames[activeFilter]);
         }
     }
     updateCount();
@@ -135,7 +144,7 @@
             .forEach(function (tag) {
                 var pill = document.createElement("span");
                 pill.className = "card-tag";
-                pill.textContent = tag;
+                pill.textContent = tagNames[tag] || tag;
                 info.appendChild(pill);
             });
     });
@@ -273,7 +282,10 @@
             repulsion: 119500,
             damping: 0.1,
             graph: graph,
-            fontSize: window.matchMedia("(max-width: 600px)").matches ? 10 : 13,
+            fontSize: function (w, h) {
+                if (window.matchMedia("(max-width: 600px)").matches) return 10;
+                return Math.max(11, Math.min(13, 13 * Math.sqrt((w * h) / 250000)));
+            },
             nodeSelected: linkable && function (node) {
                 if (!node.data.id) return;
                 var match = document.querySelector(
@@ -303,52 +315,152 @@
 
     var bio = document.querySelector(".card-bio .info");
     var bioText = bio && bio.querySelector(".bio-text");
-    var bioLink = bio && bio.querySelector(".bio-cv-link");
     var bioFixed = window.matchMedia("(min-width: 821px), (orientation: landscape)");
 
-    function bioFits(font, size) {
-        bioText.style.fontSize = font + "px";
-        bioText.style.setProperty("--d", size + "px");
-        return bioText.scrollHeight <= size + 1;
+    var BIO_LINE = 1.6;
+    var BIO_MAX_FONT = 20;
+    var bioShapes;
+
+    // best way to break the pieces into n lines whose widths follow an ellipse
+    function ovalLines(pieces, n) {
+        var count = pieces.length;
+        var sums = [0];
+        pieces.forEach(function (p, i) {
+            sums.push(sums[i] + p.width + p.gap);
+        });
+        function lineWidth(from, to) {
+            var last = pieces[to - 1];
+            return sums[to] - sums[from] - last.gap + last.hyphen;
+        }
+        var profile = [];
+        var area = 0;
+        for (var i = 0; i < n; i++) {
+            var y = (2 * i + 1) / n - 1;
+            profile.push(Math.sqrt(1 - y * y));
+            area += profile[i];
+        }
+        var scale = lineWidth(0, count) / area;
+        var memo = {};
+
+        function solve(line, prev, from) {
+            if (line === n) return from === count ? { cost: 0, widest: 0 } : null;
+            var key = line + "," + prev + "," + from;
+            if (key in memo) return memo[key];
+            var before = line ? lineWidth(prev, from) : 0;
+            var target = scale * profile[line];
+            var best = null;
+            for (var to = from + 1; to <= count; to++) {
+                var w = lineWidth(from, to);
+                if (w > target + scale * 0.3) break;
+                if (w < target - scale * 0.3) continue;
+                var off = (w - target) / scale;
+                // a line that shrinks before the middle or grows after it dents the outline
+                var dent = (2 * line < n ? before - w : w - before) / scale;
+                var cost =
+                    off * off +
+                    (line && dent > 0.02 ? 8 * dent * dent + 0.02 : 0) +
+                    (pieces[to - 1].hyphen ? 0.05 : 0);
+                var rest = solve(line + 1, from, to);
+                if (rest && (!best || cost + rest.cost < best.cost)) {
+                    best = {
+                        cost: cost + rest.cost,
+                        end: to,
+                        next: rest,
+                        widest: Math.max(w, rest.widest),
+                    };
+                }
+            }
+            return (memo[key] = best);
+        }
+
+        var found = solve(0, 0, 0);
+        if (!found) return null;
+        var ends = [];
+        for (var step = found; step.end; step = step.next) ends.push(step.end);
+        return { n: n, ends: ends, widest: found.widest, cost: found.cost };
+    }
+
+    function measureBio() {
+        var ctx = document.createElement("canvas").getContext("2d");
+        var style = getComputedStyle(bioText);
+        ctx.font = style.fontWeight + " 100px " + style.fontFamily;
+        var spacing = (parseFloat(style.letterSpacing) || 0) / BIO_MAX_FONT;
+        function width(text) {
+            return ctx.measureText(text).width / 100 + text.length * spacing;
+        }
+        var pieces = [];
+        bioText.textContent
+            .trim()
+            .split(/[ \n\t]+/)
+            .forEach(function (word) {
+                var parts = word.split("\u00ad");
+                parts.forEach(function (part, i) {
+                    var last = i === parts.length - 1;
+                    pieces.push({
+                        text: part + (last ? " " : ""),
+                        width: width(part),
+                        gap: last ? width(" ") : 0,
+                        hyphen: last ? 0 : width("-"),
+                    });
+                });
+            });
+        var shapes = [];
+        for (var n = 7; n <= 18; n++) {
+            var shape = ovalLines(pieces, n);
+            if (shape) shapes.push(shape);
+        }
+        return { pieces: pieces, shapes: shapes };
     }
 
     function fitBio() {
         if (!bioText) return;
-        bioText.style.fontSize = "";
-        bioText.style.removeProperty("--d");
+        bioShapes = bioShapes || measureBio();
         var style = getComputedStyle(bio);
         var roomW =
             bio.clientWidth -
             parseFloat(style.paddingLeft) -
             parseFloat(style.paddingRight);
         var roomH = bioFixed.matches
-            ? bio.clientHeight -
+            ? bio.parentNode.clientHeight -
               parseFloat(style.paddingTop) -
               parseFloat(style.paddingBottom)
             : Infinity;
-        var room = Math.floor(Math.min(roomW, roomH));
-        var font = 20;
-        var size = room;
-        if (bioFits(font, room)) {
-            var lo = 0;
-            var hi = room;
-            while (hi - lo > 1) {
-                var mid = (lo + hi) / 2;
-                if (bioFits(font, mid)) hi = mid;
-                else lo = mid;
-            }
-            size = Math.ceil(hi);
-        } else {
-            var small = 10;
-            var big = 20;
-            while (big - small > 0.25) {
-                var f = (small + big) / 2;
-                if (bioFits(f, room)) small = f;
-                else big = f;
-            }
-            font = small;
-        }
-        bioFits(font, size);
+        var largest = 0;
+        bioShapes.shapes.forEach(function (s) {
+            s.font = Math.min(
+                BIO_MAX_FONT,
+                (roomW - 2) / s.widest,
+                roomH / (s.n * BIO_LINE),
+            );
+            largest = Math.max(largest, s.font);
+        });
+        var best = null;
+        bioShapes.shapes.forEach(function (s) {
+            if (s.font < largest * 0.8) return;
+            var fill = (s.n * BIO_LINE * s.font) / Math.min(roomW, roomH);
+            s.score =
+                s.cost +
+                0.3 * (1 - s.font / largest) +
+                0.3 * Math.max(0, 0.9 - fill);
+            if (!best || s.score < best.score) best = s;
+        });
+        if (!best) return;
+        bioText.style.fontSize = Math.floor(best.font * 10) / 10 + "px";
+        bioText.textContent = "";
+        var start = 0;
+        best.ends.forEach(function (end) {
+            var line = document.createElement("span");
+            line.className = "bio-line";
+            var pieces = bioShapes.pieces.slice(start, end);
+            line.classList.toggle("broken", pieces[pieces.length - 1].hyphen > 0);
+            line.textContent = pieces
+                .map(function (p) {
+                    return p.text;
+                })
+                .join("");
+            bioText.appendChild(line);
+            start = end;
+        });
     }
 
     var bioTimer;
@@ -363,9 +475,8 @@
             : Promise.resolve();
     function reveal() {
         fitBio();
-        var wasLoading = document.documentElement.classList.contains("loading");
+        initGraph();
         document.documentElement.classList.remove("loading");
-        setTimeout(initGraph, wasLoading ? 900 : 0);
     }
     fontReady.then(reveal, reveal);
 })();
@@ -382,7 +493,9 @@
         if (panel.firstChild) return;
         var frame = document.createElement("iframe");
         frame.src = "timeline/?embed=1";
-        frame.title = "Timeline: people, projects and institutions on a timeline";
+        frame.title = window.siteLang.pt
+            ? "Linha do tempo: pessoas, projetos e instituições"
+            : "Timeline: people, projects and institutions on a timeline";
         frame.loading = "lazy";
         panel.appendChild(frame);
         if (toque.matches) panel.classList.add("estatico");

@@ -50,6 +50,10 @@ html.loading body > :not(#header) {
     opacity: 0;
 }
 
+html.translating body {
+    visibility: hidden;
+}
+
 body {
     margin: 0 auto;
     background: var(--bg);
@@ -150,8 +154,10 @@ h2 {
 }
 
 .brand-tagline {
-    max-width: 720px;
+    flex: 1 1 0;
+    min-width: 0;
     padding-top: 5px;
+    container-type: inline-size;
 }
 
 .eyebrow,
@@ -169,42 +175,184 @@ h2 {
     margin-left: 4px;
 }
 
+/* --ems is the width of the longest line: the title shrinks to 14px to stay on one line,
+   and only then breaks and grows back to fill the room beside the menu */
 .brand-tagline h1,
 .brand-tagline .tagline {
-    font-size: clamp(16.5px, 2vw, 23px);
-    line-height: 1.1;
+    font-size: clamp(14px, calc(100cqi / var(--ems)), 22px);
+    line-height: 1.25;
     white-space: nowrap;
     font-weight: 700;
+}
+
+html[lang^="pt"] .brand-tagline h1 {
+    --ems: 25;
+}
+
+html[lang="en"] .brand-tagline h1 {
+    --ems: 22.2;
+}
+
+html[lang^="pt"] .brand-tagline .tagline {
+    --ems: 32.7;
+}
+
+html[lang="en"] .brand-tagline .tagline {
+    --ems: 28.4;
+}
+
+@container (max-width: 350px) {
+    html[lang^="pt"] .brand-tagline h1 {
+        --ems: 12.4;
+    }
+
+    html[lang^="pt"] .brand-tagline h1 .dash {
+        display: none;
+    }
+
+    html[lang^="pt"] .brand-tagline h1 .part {
+        display: block;
+    }
+}
+
+@container (max-width: 310px) {
+    html[lang="en"] .brand-tagline h1 {
+        --ems: 11.4;
+    }
+
+    html[lang="en"] .brand-tagline h1 .dash {
+        display: none;
+    }
+
+    html[lang="en"] .brand-tagline h1 .part {
+        display: block;
+    }
+}
+
+@container (max-width: 457px) {
+    html[lang^="pt"] .brand-tagline .tagline {
+        --ems: 19.8;
+    }
+
+    html[lang^="pt"] .brand-tagline .tagline .dash {
+        display: none;
+    }
+
+    html[lang^="pt"] .brand-tagline .tagline .part {
+        display: block;
+    }
+}
+
+@container (max-width: 397px) {
+    html[lang="en"] .brand-tagline .tagline {
+        --ems: 17.4;
+    }
+
+    html[lang="en"] .brand-tagline .tagline .dash {
+        display: none;
+    }
+
+    html[lang="en"] .brand-tagline .tagline .part {
+        display: block;
+    }
+}
+
+@container (max-width: 277px) {
+    html[lang] .brand-tagline .tagline {
+        --ems: 12.4;
+    }
+
+    .brand-tagline .tagline .part {
+        white-space: normal;
+        text-wrap: balance;
+    }
 }
 
 .header-actions {
     display: grid;
     gap: 14px;
     justify-items: end;
-    align-self: end;
+    padding-top: 5px;
 }
 
 #menu {
     display: flex;
-    flex-wrap: nowrap;
+    align-items: center;
     justify-content: flex-end;
+    gap: 8px;
     white-space: nowrap;
 }
 
-#menu a {
+#menu a,
+#menu button {
     display: inline-flex;
     align-items: center;
-    padding: 6px 10px;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    border: 0;
     border-radius: 999px;
-    background: rgba(39, 40, 34, 0.88);
-    border: 1px solid var(--border);
+    background: none;
     font-size: 14px;
-    color: white;
+    color: var(--text);
+    touch-action: manipulation;
+    transition: background 0.15s, color 0.15s;
+}
+
+#menu button {
+    cursor: pointer;
 }
 
 #menu a:hover {
+    color: var(--accent);
+}
+
+#menu svg {
+    width: 20px;
+    height: 20px;
+}
+
+#menu #lang-toggle {
+    gap: 7px;
+    margin-left: 8px;
+    color: var(--soft);
+}
+
+#menu #lang-toggle:hover {
+    color: var(--text);
+}
+
+#lang-toggle .sep {
+    width: 1px;
+    height: 13px;
+    background: var(--soft);
+}
+
+html[lang="en"] #lang-toggle .en,
+html[lang^="pt"] #lang-toggle .pt {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+#menu .menu-cta {
+    margin-left: 8px;
+    padding: 0 18px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+}
+
+#menu .menu-cta:hover {
     background: var(--accent);
     color: var(--ink);
+}
+
+@media (pointer: coarse) {
+    #menu a,
+    #menu button {
+        min-width: 44px;
+        min-height: 44px;
+    }
 }
 
 .filter-bar {
@@ -526,9 +674,6 @@ h2 {
 }
 
 .bio-text {
-    --d: auto;
-    width: var(--d);
-    height: var(--d);
     margin: auto;
     font-size: 17px;
     line-height: 1.6;
@@ -537,48 +682,13 @@ h2 {
     color: white;
 }
 
-.bio-shape {
-    width: 50%;
-    height: 100%;
+.bio-line {
+    display: block;
+    white-space: nowrap;
 }
 
-.bio-shape-l {
-    float: left;
-    shape-outside: radial-gradient(
-        circle at 100% 50%,
-        transparent calc(var(--d) / 2),
-        #000 calc(var(--d) / 2)
-    );
-}
-
-.bio-shape-r {
-    float: right;
-    shape-outside: radial-gradient(
-        circle at 0 50%,
-        transparent calc(var(--d) / 2),
-        #000 calc(var(--d) / 2)
-    );
-}
-
-.bio-cv-link {
-    position: absolute;
-    right: 20px;
-    bottom: 20px;
-    display: inline-block;
-    margin: 0;
-    font-size: 13px;
-    color: var(--accent);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    padding: 5px 15px;
-    border-radius: 999px;
-    transition: background 0.15s, color 0.15s;
-}
-
-.bio-cv-link:hover {
-    background: var(--accent);
-    color: var(--ink);
-    text-decoration: none;
+.bio-line.broken::after {
+    content: "-";
 }
 
 .card-graph {
@@ -664,8 +774,8 @@ h2 {
 
 /* flex instead of grid so an incomplete last row can be centred, filters included */
 #portfolio.view-grid {
-    --cols: 4;
-    --grid-gap: 14px;
+    --cols: 3;
+    --grid-gap: 16px;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
@@ -700,37 +810,46 @@ h2 {
     height: 100%;
     object-fit: cover;
     object-position: top center;
-    transition:
-        transform 0.4s ease,
-        filter 0.3s ease;
+    transition: transform 0.4s ease;
 }
 
 #portfolio.view-grid .card:hover .thumb img,
 #portfolio.view-grid .card:focus-visible .thumb img {
-    transform: scale(1.05);
-    filter: brightness(0.6);
+    transform: scale(1.03);
 }
 
 #portfolio.view-grid .card .info {
     position: absolute;
     inset: auto 0 0 0;
     height: auto;
-    padding: 34px 12px 10px;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.88));
+    padding: 52px 14px 11px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 3px 12px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.78) 48px, rgba(0, 0, 0, 0.9));
 }
 
 #portfolio.view-grid .card .name {
-    flex: none;
-    max-width: 100%;
-    color: #fff;
+    grid-area: 1 / 1 / auto / -1;
+    font-size: 17px;
+    line-height: 1.3;
+}
+
+#portfolio .card .name {
+    color: var(--accent);
+}
+
+#portfolio .card:focus-visible .name {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
 }
 
 #portfolio.view-grid .card .year {
-    order: 0;
-    flex: none;
+    grid-area: 2 / 2;
+    align-self: end;
+    font-size: 12px;
 }
 
 #portfolio.view-grid .card .card-tag {
@@ -738,25 +857,11 @@ h2 {
 }
 
 #portfolio.view-grid .card .desc {
-    display: block;
-    flex: none;
-    max-width: 100%;
-    max-height: 0;
-    opacity: 0;
-    overflow: hidden;
+    grid-area: 2 / 1;
     white-space: normal;
-    font-size: 12px;
-    line-height: 1.35;
-    color: rgba(255, 255, 255, 0.85);
-    transition:
-        max-height 0.25s ease,
-        opacity 0.25s ease;
-}
-
-#portfolio.view-grid .card:hover .desc,
-#portfolio.view-grid .card:focus-visible .desc {
-    max-height: 4.2em;
-    opacity: 1;
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.88);
 }
 
 .filter-btn.pressed,
@@ -771,11 +876,11 @@ h2 {
         color: var(--ink);
         border-color: transparent;
     }
-}
 
-@media (hover: none) {
-    #portfolio.view-grid .card .desc {
-        display: none;
+    #portfolio .card:hover .name {
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
     }
 }
 
@@ -795,12 +900,6 @@ h2 {
     *::after {
         transition-duration: 0.01ms !important;
         animation-duration: 0.01ms !important;
-    }
-}
-
-@media (max-width: 1020px) {
-    #portfolio.view-grid {
-        --cols: 3;
     }
 }
 
@@ -829,6 +928,10 @@ h2 {
 }
 
 @media (max-width: 900px) {
+    #portfolio.view-grid {
+        --cols: 2;
+    }
+
     body {
         font-size: 16px;
         padding: 0 14px 24px;
@@ -844,17 +947,13 @@ h2 {
 }
 
 @media (max-width: 760px) {
-    #portfolio.view-grid {
-        --cols: 2;
+    /* logo already links home, so the About item is redundant on mobile */
+    #menu a[href="index.html"] {
+        display: none;
     }
 }
 
-@media (max-width: 600px) {
-    body {
-        font-size: 15px;
-        padding: 0 12px 20px;
-    }
-
+@media (max-width: 660px) {
     .brand-tagline {
         position: absolute;
         width: 1px;
@@ -864,34 +963,51 @@ h2 {
         clip-path: inset(50%);
         white-space: nowrap;
     }
+}
+
+@media (max-width: 600px) {
+    body {
+        font-size: 15px;
+        padding: 0 12px 20px;
+    }
 
     .header-shell {
         gap: 10px;
     }
 
-    #menu {
+    #menu,
+    #menu #lang-toggle,
+    #menu .menu-cta {
         gap: 6px;
+        margin-left: 0;
     }
 
-    #menu a {
-        min-width: 40px;
-        min-height: 40px;
-        justify-content: center;
-        padding: 5px 9px;
-        font-size: 13px;
+    /* phones shrink the 520px layout to ~75%, so 58px here is 44px under the finger */
+    #menu a,
+    #menu button {
+        min-width: 54px;
+        min-height: 58px;
+        font-size: 16px;
     }
 
-    /* logo already links home, so the About item is redundant on mobile */
-    #menu a[href="index.html"] {
-        display: none;
+    #menu svg {
+        width: 25px;
+        height: 25px;
+    }
+
+    #menu .menu-cta {
+        min-height: 46px;
+        position: relative;
+    }
+
+    #menu .menu-cta::before {
+        content: "";
+        position: absolute;
+        inset: -7px 0;
     }
 
     .eyebrow {
         font-size: 10px;
-    }
-
-    .header-actions {
-        align-self: center;
     }
 
     .grid {
@@ -907,12 +1023,40 @@ h2 {
         --grid-gap: 10px;
     }
 
+    /* too narrow to lay the text over the image */
+    #portfolio.view-grid .card {
+        aspect-ratio: auto;
+    }
+
+    #portfolio.view-grid .card .thumb {
+        position: static;
+        height: auto;
+        aspect-ratio: 8 / 5;
+        overflow: hidden;
+    }
+
     #portfolio.view-grid .card .info {
-        padding: 26px 9px 8px;
+        position: static;
+        padding: 10px 12px 34px;
+        background: none;
+    }
+
+    #portfolio.view-grid .card .year {
+        position: absolute;
+        right: 12px;
+        bottom: 10px;
+    }
+
+    #portfolio.view-grid .card .desc {
+        grid-column: 1 / -1;
     }
 
     #portfolio.view-grid .card .name {
-        font-size: 13px;
+        font-size: 16px;
+    }
+
+    #portfolio.view-grid .card .desc {
+        font-size: 14px;
     }
 
     .intro-head h2 {

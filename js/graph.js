@@ -54,7 +54,7 @@ var projects = [
 var categories = {};
 document.querySelectorAll(".filter-btn:not([data-filter='all'])").forEach(function (btn) {
   var tag = btn.dataset.filter;
-  categories[tag] = graph.newNode({ label: "[" + tag.toUpperCase() + "]" });
+  categories[tag] = graph.newNode({ label: "[" + btn.textContent.toUpperCase() + "]" });
 });
 
 projects.forEach(function (p) {

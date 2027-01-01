@@ -30,9 +30,14 @@ function initSpringy(canvas, params) {
   var repulsion = params.repulsion || 350.0;
   var damping = params.damping || 50;
   var nodeSelected = params.nodeSelected || null;
-  var fontSize = params.fontSize || 13;
-  var k = fontSize / 13;
-  var font = fontSize + "px 'Monda'";
+  var fontSizeFor = params.fontSize;
+  var k, font, labelHeight, labelGap;
+  function setFont(size) {
+    k = size / 13;
+    font = size + "px 'Monda'";
+    labelHeight = 28 * k;
+    labelGap = 6 * k;
+  }
 
   var ctx = canvas.getContext("2d");
   var view = { w: canvas.width, h: canvas.height };
@@ -43,31 +48,6 @@ function initSpringy(canvas, params) {
   var layout = new Layout.ForceDirected(graph, stiffness, repulsion, damping);
 
   var currentBB = layout.getBoundingBox();
-  var targetBB = { bottomleft: new Vector(-2, -2), topright: new Vector(2, 2) };
-
-  var adjusting = false;
-  function adjust() {
-    targetBB = layout.getBoundingBox();
-    var dBL = targetBB.bottomleft.subtract(currentBB.bottomleft);
-    var dTR = targetBB.topright.subtract(currentBB.topright);
-    currentBB = {
-      bottomleft: currentBB.bottomleft.add(dBL.divide(10)),
-      topright: currentBB.topright.add(dTR.divide(10)),
-    };
-    if (dBL.magnitude() + dTR.magnitude() < 0.001) {
-      adjusting = false;
-      return;
-    }
-    // the layout stops on a deadline, before this easing catches up with the final bounding box
-    renderer.start();
-    Layout.requestAnimationFrame(adjust);
-  }
-  function kickAdjust() {
-    if (adjusting) return;
-    adjusting = true;
-    Layout.requestAnimationFrame(adjust);
-  }
-  kickAdjust();
 
   var margin = 20;
   var pad = { left: 0, right: 0, top: margin + 8, bottom: margin + 18 };
@@ -97,8 +77,6 @@ function initSpringy(canvas, params) {
     pad.right = Math.min(right, W * 0.3);
   }
 
-  var labelHeight = 28 * k;
-  var labelGap = 6 * k;
   layout.collide = function () {
     var bb = layout.getBoundingBox();
     var size = bb.topright.subtract(bb.bottomleft);
@@ -254,11 +232,10 @@ function initSpringy(canvas, params) {
   };
 
   var edgeStroke, edgeWidth, nodesStarted;
+  var capHeight = 0;
   var renderer = new Renderer(
     layout,
     function clear() {
-      kickAdjust();
-      fitPadding();
       frameTransform();
       ctx.clearRect(0, 0, view.w, view.h);
       ctx.globalAlpha = 0.7;
@@ -364,9 +341,10 @@ function initSpringy(canvas, params) {
         nodesStarted = true;
         ctx.globalAlpha = 1;
         ctx.textAlign = "center";
-        // "top" sits lower in WebKit than in Blink, pushing the label out of its box on iOS
-        ctx.textBaseline = "middle";
+        // "top" and "middle" follow font metrics that differ per browser, so centre on the capitals
+        ctx.textBaseline = "alphabetic";
         ctx.font = font;
+        capHeight = ctx.measureText("H").actualBoundingBoxAscent;
         ctx.strokeStyle = "white";
         ctx.lineWidth = 1;
       }
@@ -392,7 +370,7 @@ function initSpringy(canvas, params) {
 
       ctx.fillStyle = inNetwork ? "#111" : isHovered ? "#111" : isCategory ? "#111" : "white";
 
-      ctx.fillText(text, sx, sy + 10 * k);
+      ctx.fillText(text, sx, sy + 10 * k + capHeight / 2);
 
       ctx.beginPath();
       ctx.arc(sx, sy - 1 * k, 2 * k, 0, 2 * Math.PI);
@@ -402,31 +380,99 @@ function initSpringy(canvas, params) {
 
   function fitCanvas() {
     var rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
+    if (!rect.width || !rect.height) return false;
     var dpr = window.devicePixelRatio || 1;
-    view.w = Math.round(rect.width);
-    view.h = Math.round(rect.height);
-    canvas.width = Math.round(view.w * dpr);
-    canvas.height = Math.round(view.h * dpr);
+    var w = Math.round(rect.width), h = Math.round(rect.height);
+    var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    // assigning width or height wipes the canvas, even with the same value
+    if (canvas.width === pw && canvas.height === ph && view.w === w && view.h === h) return false;
+    view.w = w;
+    view.h = h;
+    canvas.width = pw;
+    canvas.height = ph;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    setFont(fontSizeFor(w, h));
+    return true;
   }
-  fitCanvas();
+
+  // once settled, node positions are canvas pixels, so the frame is the canvas itself
+  function usePixels() {
+    frameTransform();
+    layout.eachNode(function (node, point) {
+      point.p = new Vector(screenX(point.p), screenY(point.p));
+    });
+    pad.left = pad.right = pad.top = pad.bottom = 0;
+  }
+
+  function separate(items, height) {
+    for (var pass = 0; pass < 300; pass++) {
+      var clean = true;
+      for (var i = 0; i < items.length; i++) {
+        for (var j = i + 1; j < items.length; j++) {
+          var a = items[i], b = items[j];
+          var reach = a.half + b.half;
+          var dx = b.x - a.x, dy = b.y - a.y;
+          var ox = reach - Math.abs(dx), oy = height - Math.abs(dy);
+          if (ox <= 0.5 || oy <= 0.5) continue;
+          clean = false;
+          var nx = dx / reach || 0.01, ny = dy / height || 0.01;
+          var len = Math.sqrt(nx * nx + ny * ny);
+          var push = 0.5 * Math.min(ox, oy);
+          a.x -= (nx / len) * push;
+          a.y -= (ny / len) * push;
+          b.x += (nx / len) * push;
+          b.y += (ny / len) * push;
+        }
+      }
+      items.forEach(function (n) {
+        n.x = Math.max(n.half + 6, Math.min(view.w - n.half - 6, n.x));
+        n.y = Math.max(12 * k, Math.min(view.h - 26 * k, n.y));
+      });
+      if (clean) return true;
+    }
+    return false;
+  }
+
+  // keep every label inside the canvas and off the others, whatever its size
+  function spread() {
+    var items = [];
+    layout.eachNode(function (node, point) {
+      items.push({ point: point, x: point.p.x, y: point.p.y, half: (node.getWidth() + labelGap) / 2 });
+    });
+    [1, 0.86, 0.75].some(function (squeeze) {
+      return separate(items, labelHeight * squeeze);
+    });
+    items.forEach(function (n) {
+      n.point.p = new Vector(n.x, n.y);
+    });
+    currentBB = { bottomleft: new Vector(0, 0), topright: new Vector(view.w, view.h) };
+  }
+
   function refit() {
     var w = view.w, h = view.h;
-    fitCanvas();
-    if (view.w !== w || view.h !== h) renderer.start();
+    if (!fitCanvas()) return;
+    layout.eachNode(function (node, point) {
+      point.p = new Vector((point.p.x * view.w) / w, (point.p.y * view.h) / h);
+    });
+    spread();
+    renderer.start();
   }
+
+  setFont(fontSizeFor(view.w, view.h));
+  fitCanvas();
+  layout.settle(function () {
+    currentBB = layout.getBoundingBox();
+    fitPadding();
+  });
+  usePixels();
+  spread();
+  renderer.start();
+
   if (window.ResizeObserver) {
     new ResizeObserver(refit).observe(canvas);
   } else {
-    var resizeTimer;
-    window.addEventListener("resize", function () {
-      clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(refit, 120);
-    });
+    window.addEventListener("resize", refit);
   }
-
-  renderer.start();
 
   function intersect_line_line(p1, p2, p3, p4) {
     var denom = (p4.y - p3.y) * (p2.x - p1.x) - (p4.x - p3.x) * (p2.y - p1.y);

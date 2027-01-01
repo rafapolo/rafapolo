@@ -438,6 +438,30 @@ Layout.requestAnimationFrame = __bind(window.requestAnimationFrame ||
 
 Layout.ForceDirected.settleTime = 3000;
 
+Layout.ForceDirected.prototype.tick = function(left) {
+	this.applyCoulombsLaw();
+	this.applyHookesLaw();
+	this.attractToCentre();
+	this.updateVelocity(0.03);
+	// cool down so motion fades out instead of freezing at the deadline
+	this.eachNode(function(node, point) { point.v = point.v.multiply(Math.min(1, left * 2)); });
+	this.updatePosition(0.03);
+};
+
+// run the whole simulation before anything is drawn, so the graph shows up already in place
+Layout.ForceDirected.prototype.settle = function(onTick) {
+	var steps = 200;
+	for (var i = 0; i < steps; i++) {
+		this.tick(1 - i / steps);
+		if (onTick) onTick();
+		if (this.collide) this.collide();
+	}
+	for (i = 0; i < 150 && this.collide && this.collide(); i++) {
+		if (onTick) onTick();
+	}
+	this._elapsed = Layout.ForceDirected.settleTime;
+};
+
 // start simulation
 Layout.ForceDirected.prototype.start = function(render, done) {
 	var t = this;
@@ -454,13 +478,7 @@ Layout.ForceDirected.prototype.start = function(render, done) {
 		last = now;
 		var left = 1 - t._elapsed / Layout.ForceDirected.settleTime;
 		if (left > 0) {
-			t.applyCoulombsLaw();
-			t.applyHookesLaw();
-			t.attractToCentre();
-			t.updateVelocity(0.03);
-			// cool down so motion fades out instead of freezing at the deadline
-			t.eachNode(function(node, point) { point.v = point.v.multiply(Math.min(1, left * 2)); });
-			t.updatePosition(0.03);
+			t.tick(left);
 		}
 		var overlapping = left > 0 && t.collide ? t.collide() : false;
 		t._calmSteps = t.totalEnergy() < 0.01 ? (t._calmSteps || 0) + 1 : 0;
