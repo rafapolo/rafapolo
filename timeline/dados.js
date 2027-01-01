@@ -23,7 +23,7 @@
   N('connectas', 'Connectas / Grupo Bruto', 'projeto', { ano: 2018, nota: 'Platform mapping ownership networks between companies, campaign donors and congressmembers.', url: 'https://www.connectas.org/especiales/odebrecht/' });
   N('tribuna', 'Tribuna', 'projeto', { ano: 2018, nota: 'Brazil’s entire electoral court (TSE) repository in a relational database for journalists.', url: 'https://github.com/rafapolo/tribuna' });
   N('datative', 'datative', 'projeto', { ano: 2026, nota: 'Company and taxpayer ID (CNPJ/CPF) networks across federal public databases.', url: 'https://rafapolo.github.io/datative/' });
-  N('eti', 'Exposing the Invisible', 'projeto', { ano: 2016, cidade: 'Berlin', nota: 'Rafael’s team at Tactical Tech: investigation resources and tools; Rafael built 12 tools and sites, Little Spoon among them.', url: 'https://exposingtheinvisible.org/' });
+  N('eti', 'Exposing the Invisible', 'projeto', { ano: 2015, cidade: 'Berlin', nota: 'Rafael’s team at Tactical Tech: investigation resources and tools; Rafael built 12 tools and sites, Little Spoon among them.', url: 'https://exposingtheinvisible.org/' });
   N('holistic', 'Holistic Security', 'projeto', { ano: 2016, cidade: 'Berlin', nota: 'Tactical Tech’s digital security manual.', url: 'https://holistic-security.tacticaltech.org/' });
   N('myshadow', 'Me and My Shadow', 'projeto', { ano: 2015, cidade: 'Berlin', nota: 'Tactical Tech platform about digital traces.' });
   N('sic', 'Security in Context', 'projeto', { ano: 2015, cidade: 'Berlin', nota: 'Tactical Tech Rails platform.' });
